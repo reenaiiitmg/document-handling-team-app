@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocAI Bot case study</title>
+<meta name="claude:search" content="A detailed engineering case study of DocAI Bot, a Microsoft Teams document handling bot built with React, React Hook Form, Zod and Tailwind on a FastAPI backend with Azure Blob Storage. It walks through upload with SAS URLs, progress and retries, a four-tab review flow, session handling and project Q&A, with screenshots, a sequence diagram, an architecture diagram and code sketches. Teal and white, like a product portfolio write-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1617);--ink:light-dark(#13201f,#e6efee);--soft:light-dark(#4b5c5b,#a3b6b4);--line:light-dark(#dde5e4,#223534);--panel:light-dark(#f2f7f6,#122223);--deep:#0b2627;--teal:#0f9a94;--tealtxt:light-dark(#0a6f6a,#45cbc4);--warn:light-dark(#c4262e,#ff6b72);--code:light-dark(#0f1d1d,#081112)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(36px,5vw,52px);font-weight:700}
+h2{font-size:clamp(26px,3.2vw,34px);font-weight:700}
+h3{font-size:19px;font-weight:700;margin-top:1.2em}
+p{margin:0 0 1em;max-width:70ch}
+img{max-width:100%;height:auto;display:block;border-radius:10px}
+a{color:var(--tealtxt)}
+.band{padding-block:clamp(32px,5vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.hero{background:var(--deep);color:#eaf4f3}
+.hero .lede{font-size:clamp(17px,1.8vw,20px);color:#bfd6d4;max-width:58ch}
+.hero .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero img{box-shadow:0 20px 50px rgba(0,0,0,.45);border:1px solid #24494a}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0;padding:0;list-style:none}
+.chips li{border:1px solid #2f5a5a;border-radius:999px;padding:4px 12px;font-size:14px;color:#d9ecea}
+.chips li.k{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;margin-top:26px;background:#24494a;border-radius:10px;overflow:hidden}
+.facts div{background:#103133;padding:14px 16px}
+.facts div:last-child{grid-column:1/-1}
+.facts b{display:block;font-family:"Red Hat Display";font-size:15px;color:#fff}
+.facts span{font-size:14px;color:#a9c6c3}
+nav.scroll{display:flex;gap:4px;white-space:nowrap;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);font-size:15px;padding:8px 12px;border-radius:8px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--panel);outline:2px solid var(--teal)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.alt{background:var(--panel)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+ul.tick{padding:0;margin:0;list-style:none}
+ul.tick li{padding:8px 0 8px 22px;border-bottom:1px solid var(--line);position:relative}
+ul.tick li::before{content:"";position:absolute;left:2px;top:17px;width:9px;height:9px;border-radius:50%;background:var(--teal)}
+.goal{font-family:"Red Hat Display";font-size:clamp(20px,2.4vw,25px);line-height:1.3;border-left:4px solid var(--teal);padding-left:18px;margin:16px 0 0}
+.journey{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:22px}
+.journey div{padding:14px 14px 14px 0;border-top:4px solid var(--teal)}
+.journey div.q{border-top-color:var(--line)}
+.journey b{display:block;font-family:"Red Hat Display";font-size:16px}
+.journey span{display:block;font-size:14.5px;color:var(--soft);padding-right:6px}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px}
+.shot{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(20px,3vw,40px);align-items:start;margin-top:32px}
+.shot.rev{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.shot.rev figure{order:2}
+.shot img{border:1px solid var(--line)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+.pair img{border:1px solid var(--line)}
+.rule{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0}
+.alt .rule{background:var(--bg)}
+.rule b{font-family:"Red Hat Display"}
+.err{color:var(--warn);font-weight:600}
+.wrap{overflow-x:auto}
+svg.dia{width:100%;height:auto;display:block;margin:16px auto 0;color:var(--ink);font-family:"Red Hat Text",sans-serif}
+table{border-collapse:collapse;width:100%;margin-top:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Red Hat Display";font-size:15px}
+td:first-child{font-weight:600}
+.on{color:var(--tealtxt);font-weight:600}.off{color:var(--soft)}
+.codebox{margin-top:18px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--panel);padding:6px 8px 6px 14px;font-size:14px;font-weight:600}
+.codehead button{font:600 14px "Red Hat Text",sans-serif;color:var(--tealtxt);background:transparent;border:1px solid var(--line);border-radius:8px;min-height:36px;padding:0 14px;cursor:pointer}
+.codehead button:focus-visible{outline:2px solid var(--teal)}
+pre{margin:0;padding:16px;background:var(--code);color:#d8ecea;font:13.5px/1.6 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto}
+.cm{color:#7fa7a3}
+.pitch{background:var(--deep);color:#eaf4f3}
+.pitch blockquote{margin:0;font-family:"Red Hat Display";font-size:clamp(19px,2.2vw,24px);line-height:1.45;max-width:64ch}
+.pitch .note{color:#a9c6c3;font-size:14px;margin-top:18px}
+@media(max-width:820px){.hero .grid,.two,.shot,.shot.rev,.pair{grid-template-columns:minmax(0,1fr)}.shot.rev figure{order:0}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="in grid">
+    <div>
+      <h1>DocAI Bot</h1>
+      <p class="lede">An intelligent document handling bot inside Microsoft Teams. Users upload project files; the bot classifies them, routes them to the right project folder, updates eShare and checklist metadata, and answers project questions with links to the source documents.</p>
+      <ul class="chips">
+        <li class="k">React</li><li class="k">React Hook Form</li><li class="k">Zod</li><li class="k">Tailwind CSS</li>
+        <li>Teams JS SDK (SSO token)</li><li>Axios interceptors</li><li>Azure Blob Storage (SAS URLs)</li><li>FastAPI · Python</li>
+      </ul>
+      <div class="facts">
+        <div><b>Where it runs</b><span>Microsoft Teams chat and dialogs</span></div>
+        <div><b>Core job</b><span>Classify, review and file project documents</span></div>
+        <div><b>My part</b><span>React frontend: upload, review forms, validation, auth and session handling, integrated with the FastAPI backend and Azure</span></div>
+      </div>
+    </div>
+    <figure>
+      <img src="img/review.jpg" width="1600" height="932" alt="DocAI Bot review dialog in Teams: files that cannot be processed, files that need help, and files that need confirmation, each with project attribute, ID, project title, phase and folder fields.">
+    </figure>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#problem">Problem</a><a href="#journey">Journey</a><a href="#upload">Upload</a><a href="#review">Review</a><a href="#duplicates">Duplicates</a><a href="#eshare">eShare</a><a href="#checklist">Checklist</a><a href="#sessions">Sessions</a><a href="#qa">Q&amp;A</a><a href="#architecture">Architecture</a><a href="#code">Code</a><a href="#decisions">Decisions</a><a href="#pitch">Pitch</a>
+</nav>
+
+<section class="band" id="problem">
+  <div class="in two">
+    <div>
+      <h2>Filing project documents by hand was slow and error-prone</h2>
+      <p>Site plans, sales orders, specifications and transport plans arrive all the time. Each one has to land in the right project, phase and folder, with a consistent name, and the project's metadata has to be kept in step.</p>
+      <ul class="tick">
+        <li>Manual sorting into project, phase and folder</li>
+        <li>Duplicate files and inconsistent file names</li>
+        <li>Customer IDs, SAP project numbers and order values typed into several systems</li>
+        <li>Unsafe files slipping into project folders</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin-top:0">The solution</h3>
+      <p>A bot in the tool people already use. The user drops in files; the backend classifies them and pre-fills everything it can; the user only fixes what the bot was unsure about and confirms.</p>
+      <p class="goal">Goal: turn document filing into a quick review-and-confirm step, with validation catching mistakes before anything is saved.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="journey">
+  <div class="in">
+    <h2>The end-to-end journey</h2>
+    <p>Every upload is one backend session. The review steps unlock in order, and a finished session can't be submitted twice.</p>
+    <div class="journey">
+      <div><b>Start</b><span>User says hi or types #Upload; the bot replies with a Start uploading card.</span></div>
+      <div><b>Select files</b><span>Up to 6 files, removable before upload.</span></div>
+      <div><b>Upload</b><span>Session, SAS URLs, direct upload to Azure with progress and retry.</span></div>
+      <div><b>Processing</b><span>Backend classifies and checks files; the bot posts View details.</span></div>
+      <div><b>Review</b><span>Document Review, then Duplicate Check, eShare and Checklist.</span></div>
+      <div><b>Stored</b><span>Files saved to project folders; metadata updated.</span></div>
+      <div class="q"><b>Ask</b><span>Project questions answered with source document links.</span></div>
+    </div>
+    <figure style="margin-top:28px">
+      <img src="img/welcome.jpg" width="1600" height="932" alt="Teams chat with DocAI Bot: the user says Hi and the bot replies with an introduction card and a Start uploading button.">
+      <figcaption>The welcome card: the bot introduces itself and offers Start uploading.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="upload">
+  <div class="in">
+    <h2>Upload: session first, then straight to Azure</h2>
+
+    <div class="pair">
+      <figure><img src="img/upload-empty.jpg" width="1600" height="932" alt="Upload Files dialog with an empty drop zone, a note saying you can select maximum of 6 files, and a disabled Upload button."><figcaption>Empty state: Upload stays disabled until files are selected.</figcaption></figure>
+      <figure><img src="img/upload-progress.jpg" width="1600" height="932" alt="Upload Files dialog listing files with sizes, progress bars at 40 and 100 percent, delete icons and an Upload (6) button."><figcaption>Six files selected, each with its own progress bar and a remove button.</figcaption></figure>
+    </div>
+
+    <div class="two" style="margin-top:28px">
+      <div>
+        <h3 style="margin-top:0">Selection rules</h3>
+        <div class="rule"><b>Drag and drop or browse.</b> Both feed the same selected-files list.</div>
+        <div class="rule"><b>Maximum 6 files.</b> Selecting more shows <span class="err">“You can select maximum of 6 files.”</span></div>
+        <div class="rule"><b>Upload is disabled</b> until at least one file is selected; the button shows the count, such as Upload (6).</div>
+        <div class="rule"><b>Unselect any file</b> with its delete icon before or after a failed upload.</div>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Upload outcomes</h3>
+        <div class="rule"><b>Progress.</b> Each file shows how much is uploaded and how much remains.</div>
+        <div class="rule"><b>Success.</b> “File uploaded successfully” appears and the popup closes.</div>
+        <div class="rule"><b>Failure.</b> A Retry button re-sends the upload call, up to <b>3 retries</b>.</div>
+        <div class="rule"><b>Still failing.</b> An error explains the issue and asks the user to try again after some time.</div>
+      </div>
+    </div>
+
+    <h3>Upload sequence</h3>
+    <figure>
+      <div class="wrap">
+      <svg class="dia" style="max-width:860px;min-width:600px" viewBox="0 0 820 600" role="img" aria-label="Upload sequence: the React app creates a session on FastAPI and receives a session id, sends the file list and receives one SAS URL per file, then uploads each file directly to Azure Blob Storage with progress events, retrying up to three times on failure. The backend then processes the files and the bot posts View details.">
+        <defs>
+          <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker>
+          <marker id="st" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#0f9a94"/></marker>
+        </defs>
+        <g fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="50" y="16" width="160" height="38" rx="8"/>
+          <rect x="340" y="16" width="160" height="38" rx="8"/>
+          <rect x="620" y="16" width="160" height="38" rx="8" stroke="#0f9a94" stroke-width="2.5"/>
+        </g>
+        <g stroke="currentColor" stroke-width="1" stroke-dasharray="4 5" opacity=".45">
+          <line x1="130" y1="54" x2="130" y2="585"/><line x1="420" y1="54" x2="420" y2="585"/><line x1="700" y1="54" x2="700" y2="585"/>
+        </g>
+        <g fill="currentColor" font-size="14" font-weight="700" text-anchor="middle">
+          <text x="130" y="40">React app</text><text x="420" y="40">FastAPI</text><text x="700" y="40" fill="#0f9a94">Azure Blob Storage</text>
+        </g>
+        <rect x="140" y="368" width="590" height="110" rx="8" fill="none" stroke="currentColor" stroke-dasharray="6 4" opacity=".6"/>
+        <g stroke="currentColor" stroke-width="1.5" fill="none">
+          <line x1="130" y1="92" x2="416" y2="92" marker-end="url(#sa)"/>
+          <line x1="420" y1="130" x2="134" y2="130" stroke-dasharray="6 4" marker-end="url(#sa)"/>
+          <line x1="130" y1="178" x2="416" y2="178" marker-end="url(#sa)"/>
+          <line x1="420" y1="216" x2="134" y2="216" stroke-dasharray="6 4" marker-end="url(#sa)"/>
+        </g>
+        <g stroke="#0f9a94" stroke-width="2.5" fill="none">
+          <line x1="130" y1="266" x2="696" y2="266" marker-end="url(#st)"/>
+          <line x1="700" y1="304" x2="134" y2="304" stroke-dasharray="6 4" marker-end="url(#st)"/>
+          <line x1="700" y1="342" x2="134" y2="342" stroke-dasharray="6 4" marker-end="url(#st)"/>
+          <line x1="130" y1="438" x2="696" y2="438" marker-end="url(#st)"/>
+        </g>
+        <g fill="currentColor" font-size="13" text-anchor="middle">
+          <text x="275" y="84">create session</text>
+          <text x="275" y="122">sessionId</text>
+          <text x="275" y="170">file list: names, sizes (sessionId)</text>
+          <text x="275" y="208">one SAS URL per file</text>
+          <text x="415" y="258" fill="#0f9a94" font-weight="600">PUT file to its SAS URL (no Bearer token)</text>
+          <text x="415" y="296">upload progress events → progress bar %</text>
+          <text x="415" y="334">201 Created → “File uploaded successfully”, popup closes</text>
+          <text x="415" y="430">user clicks Retry → PUT again (retry 1, 2, 3)</text>
+          <text x="435" y="402" font-weight="700">on failure</text>
+          <text x="435" y="466" opacity=".8">after 3 failed retries: “please try again after some time”</text>
+        </g>
+        <rect x="300" y="510" width="240" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <g fill="currentColor" font-size="13" text-anchor="middle">
+          <text x="420" y="535" font-weight="600">Backend processes the files</text>
+          <text x="420" y="555">bot posts “view details”</text>
+        </g>
+      </svg>
+      </div>
+      <figcaption>Two calls to FastAPI prepare the session and the SAS URLs; the file bytes go straight from the browser to Azure (teal), so the backend never carries the upload traffic.</figcaption>
+    </figure>
+
+    <div class="shot rev">
+      <figure><img src="img/processed.jpg" width="1600" height="932" alt="Bot messages: thank you for selecting the files, I will update you once processing is completed; then the selected files are processed, click here to view details."><figcaption>The bot confirms the upload, then reports when processing is finished.</figcaption></figure>
+      <div>
+        <h3 style="margin-top:0">Processing happens in the background</h3>
+        <p>After the upload the bot says it will update the user when processing is complete. The FastAPI/Python backend classifies each file, checks it for security threats, detects duplicates and pre-fills project details.</p>
+        <p>When it finishes, the bot posts “The selected files are processed. Click here to <b>view details</b>”, which opens the review dialog for that session.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="review">
+  <div class="in">
+    <h2>Review: four tabs that unlock in order</h2>
+    <p>Only Document Review is open at first. Saving it successfully locks it and unlocks the other three, so nobody resolves duplicates or edits metadata for files whose project isn't settled yet.</p>
+    <div class="wrap">
+    <table>
+      <thead><tr><th>Tab</th><th>At first</th><th>After Document Review is confirmed</th></tr></thead>
+      <tbody>
+        <tr><td>Document Review</td><td class="on">Enabled</td><td class="off">Disabled</td></tr>
+        <tr><td>Duplicate Check</td><td class="off">Disabled</td><td class="on">Enabled</td></tr>
+        <tr><td>eShare</td><td class="off">Disabled</td><td class="on">Enabled</td></tr>
+        <tr><td>Checklist</td><td class="off">Disabled</td><td class="on">Enabled</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="shot">
+      <figure><img src="img/review.jpg" width="1600" height="932" alt="Document Review with three sections: a file blocked for a security threat, two files needing help, and three files with pre-filled details needing confirmation."><figcaption>Document Review groups files by how much the bot could do on its own.</figcaption></figure>
+      <div>
+        <h3 style="margin-top:0">Three sections</h3>
+        <dl>
+          <dt><b>Files cannot be processed</b></dt>
+          <dd>Files with problems, such as <span class="err">“Security threat found, try uploading another file.”</span> These are not filed.</dd>
+          <dt style="margin-top:10px"><b>Please help me here</b></dt>
+          <dd>The bot couldn't match everything; the user fills in the missing details.</dd>
+          <dt style="margin-top:10px"><b>Need your confirmation here</b></dt>
+          <dd>The bot pre-filled every field; the user checks that the details are right.</dd>
+        </dl>
+      </div>
+    </div>
+
+    <h3>Each file row is a small dynamic form</h3>
+    <div class="wrap">
+    <table class="stack">
+      <thead><tr><th>Column</th><th>Type</th><th>Behaviour</th></tr></thead>
+      <tbody>
+        <tr><td>Project attribute</td><td>Dropdown</td><td>Customer ID, customer number, project number (SAP), customer order number, or eShare search.</td></tr>
+        <tr><td>Attribute value</td><td>Dynamic</td><td>Its label and options follow the chosen attribute: choose Customer ID and the column becomes Customer ID; choose project number and it becomes Project No (SAP). Options are fetched from the API.</td></tr>
+        <tr><td>Project title</td><td>Read-only</td><td>Filled from the matched project.</td></tr>
+        <tr><td>Select phase</td><td>Static dropdown</td><td>Values such as SAL or EXM.</td></tr>
+        <tr><td>Select folder</td><td>Static dropdown</td><td>Values such as Kundenanfrage, Interne_Doku or Baustellenunterlagen.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p style="margin-top:14px"><b>eShare search</b> is the extra attribute option: it searches the client's eShare portal, and the result supplies the customer order number, customer and project title used to match the file to its project.</p>
+
+    <div class="shot rev">
+      <figure><img src="img/review-validation.jpg" width="1600" height="932" alt="Document Review tab with a Customer ID field outlined in red, an Incorrect Input message, a footer error asking for correct input for Customer Id, and a disabled Confirm changes button."><figcaption>Validation in action: one wrong Customer ID blocks the whole form.</figcaption></figure>
+      <div>
+        <h3 style="margin-top:0">Validation</h3>
+        <p>A wrong value turns its field red with <span class="err">“Incorrect Input”</span>, and the footer names the field: <span class="err">“Please provide correct Input for – Customer Id”</span>.</p>
+        <p>While any field is invalid, <b>Confirm changes</b> stays disabled. Once it is valid and the save succeeds, Document Review locks and the next three tabs open.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="duplicates">
+  <div class="in">
+    <div class="shot">
+      <figure><img src="img/duplicate-check.jpg" width="1600" height="932" alt="Duplicate Check tab listing duplicate file names with Replace, Save as new version and Cancel options, and unique file names with their updated names."><figcaption>Duplicate Check: duplicates on top with an action each, unique files below.</figcaption></figure>
+      <div>
+        <h2>Duplicate Check</h2>
+        <p>Two lists: files whose names already exist in the project, and unique files.</p>
+        <p>For each duplicate the user picks one action:</p>
+        <ul class="tick">
+          <li><b>Replace</b> the existing file, using the updated name</li>
+          <li><b>Save as new version</b> next to it</li>
+          <li><b>Cancel</b> and keep what is there</li>
+        </ul>
+        <p style="margin-top:14px">Every file gets a standard name: date, project code, document type and version, such as <code>20260603_KG0811_Planen_v1.0.dwg</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="eshare">
+  <div class="in">
+    <div class="shot rev">
+      <figure><img src="img/eshare.jpg" width="1600" height="932" alt="eShare tab showing, for three eShare IDs, the project title and removable fields such as customer PO number, customer name, project number, location and customer order number."><figcaption>eShare metadata per eShare ID, each extra field removable.</figcaption></figure>
+      <div>
+        <h2>eShare metadata</h2>
+        <p>For each eShare ID the tab shows the project title and the fields extracted from the files: customer PO number, customer name, SAP project number, location or asset reference, customer order number.</p>
+        <p>The user checks that processing didn't create <b>duplicate fields or duplicate details</b> in the database. Any duplicate column, or a whole duplicate entry, is removed with its × before confirming.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="checklist">
+  <div class="in">
+    <h2>Checklist: the same review, with mismatch warnings</h2>
+    <p>The project checklist works like eShare: remove duplicate columns and correct any value. When a value from the documents differs from the one already stored, the field is flagged so the user decides which is right.</p>
+    <div class="pair">
+      <figure><img src="img/checklist-mismatch.jpg" width="1600" height="932" alt="Checklist tab with a duplicate Client company field flagged Different Name found and a duplicate VSP field flagged Different Value found; Confirm changes is disabled."><figcaption><span class="err">“Different Name found”</span> and <span class="err">“Different Value found”</span> flag conflicting duplicates; Confirm is disabled.</figcaption></figure>
+      <figure><img src="img/checklist-valid.jpg" width="1600" height="932" alt="Checklist tab after the conflicting duplicates are removed, with Confirm changes enabled."><figcaption>After the duplicates are removed, Confirm changes is enabled.</figcaption></figure>
+    </div>
+    <div class="shot rev">
+      <figure><img src="img/stored.jpg" width="1600" height="932" alt="Bot message: the valid uploaded files have been successfully stored to designated project folder; the selected metadata in eShare and checklist has also been updated."><figcaption>The final confirmation card from the bot.</figcaption></figure>
+      <div>
+        <h3 style="margin-top:0">Done</h3>
+        <p>After Confirm changes the bot posts that the valid files are stored in their project folders and the selected eShare and checklist metadata is updated.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="sessions">
+  <div class="in">
+    <h2>Session handling: old buttons can't resubmit</h2>
+    <p>Chat history keeps every old card, so a user can scroll back and click Start uploading or View details again. Each click checks the state of its session first.</p>
+    <div class="wrap">
+    <table class="stack">
+      <thead><tr><th>User clicks</th><th>Session already reviewed</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>Start uploading on an old card</td><td>Yes</td><td>“This session is already viewed. Please create new session.” A New session button creates a fresh session.</td></tr>
+        <tr><td>View details on an old message</td><td>Yes</td><td>Popup: “This form is already viewed.”</td></tr>
+        <tr><td>Either button</td><td>No</td><td>Continues the session where it left off.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p style="margin-top:14px">This keeps each session's data from being submitted twice and stops edits to a batch that is already filed.</p>
+  </div>
+</section>
+
+<section class="band" id="qa">
+  <div class="in">
+    <h2>Project Q&amp;A and shortcuts</h2>
+    <div class="pair">
+      <figure><img src="img/qa-answer.jpg" width="1600" height="932" alt="User asks what is the project value for ABC Hospital AC project; the bot answers with the value in euros and a Documents +1 chip opening links to Document Files and Contract Files."><figcaption>Answers come with a Documents chip linking to their sources.</figcaption></figure>
+      <figure><img src="img/upload-command.jpg" width="1600" height="932" alt="User types #Upload and the bot replies with the introduction card and Start uploading button."><figcaption>Typing #Upload brings back the Start uploading card.</figcaption></figure>
+    </div>
+    <p style="margin-top:18px">Users can ask about any project, such as “What is the project value for ABC Hospital AC project?”. The bot replies with the answer and a <b>Documents</b> chip whose links (Document Files, Contract Files) show where the answer came from. The <b>#Upload</b> command starts a new upload without scrolling back to the welcome card.</p>
+  </div>
+</section>
+
+<section class="band alt" id="architecture">
+  <div class="in">
+    <h2>Architecture: tokens for the API, SAS URLs for storage</h2>
+    <p>The React app runs inside Teams. Calls to FastAPI carry the user's Teams SSO token, added by one Axios interceptor; file bytes go straight to Azure using SAS URLs issued by the backend.</p>
+    <figure>
+      <div class="wrap">
+      <svg class="dia" style="max-width:900px;min-width:620px" viewBox="0 0 860 520" role="img" aria-label="Architecture: inside Microsoft Teams, the bot chat opens the React app's dialogs. The React app has Tailwind UI, React Hook Form with Zod, the Teams JS SDK for the SSO token, an Axios API client with an auth interceptor, and an upload client. The API client calls FastAPI with a Bearer token; FastAPI handles sessions and SAS URLs, the processing pipeline, saving the review, project Q&amp;A and session state, sends bot messages, issues SAS URLs and reads files in Azure Blob Storage, and searches and updates eShare. The upload client sends files directly to Azure with the SAS URL.">
+        <defs>
+          <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker>
+          <marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#0f9a94"/></marker>
+        </defs>
+        <g fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="20" y="16" width="400" height="430" rx="12" opacity=".5"/>
+          <rect x="40" y="52" width="360" height="44" rx="8"/>
+          <rect x="40" y="120" width="360" height="310" rx="10" opacity=".7"/>
+          <rect x="60" y="156" width="320" height="40" rx="8"/>
+          <rect x="60" y="206" width="320" height="40" rx="8"/>
+          <rect x="60" y="256" width="320" height="40" rx="8"/>
+          <rect x="60" y="324" width="150" height="62" rx="8"/>
+          <rect x="230" y="324" width="150" height="62" rx="8"/>
+          <rect x="500" y="16" width="340" height="344" rx="12"/>
+          <rect x="520" y="56" width="300" height="44" rx="8"/>
+          <rect x="520" y="108" width="300" height="52" rx="8"/>
+          <rect x="520" y="168" width="300" height="44" rx="8"/>
+          <rect x="520" y="220" width="300" height="44" rx="8"/>
+          <rect x="520" y="272" width="300" height="44" rx="8"/>
+          <rect x="500" y="440" width="160" height="56" rx="10" stroke="#0f9a94" stroke-width="2.5"/>
+          <rect x="680" y="440" width="160" height="56" rx="10"/>
+        </g>
+        <g fill="currentColor" font-size="13" text-anchor="middle">
+          <text x="220" y="38" font-weight="700" font-size="14">Microsoft Teams</text>
+          <text x="220" y="79" font-weight="600">Bot chat: cards and messages</text>
+          <text x="220" y="143" font-weight="700" font-size="14">React app (dialogs)</text>
+          <text x="220" y="181">UI components · Tailwind CSS</text>
+          <text x="220" y="231">Forms · React Hook Form + Zod</text>
+          <text x="220" y="281">Teams JS SDK → SSO token</text>
+          <text x="305" y="350" font-weight="600">API client</text>
+          <text x="305" y="368" font-size="12" opacity=".8">Axios + auth interceptor</text>
+          <text x="135" y="350" font-weight="600">Upload client</text>
+          <text x="135" y="368" font-size="12" opacity=".8">SAS PUT · progress · retry</text>
+          <text x="670" y="40" font-weight="700" font-size="14">FastAPI (Python)</text>
+          <text x="670" y="83">Sessions and SAS URLs</text>
+          <text x="670" y="130">Processing pipeline</text>
+          <text x="670" y="148" font-size="12" opacity=".8">classify · security scan · duplicates · rename</text>
+          <text x="670" y="195">Save review: folders · eShare · checklist</text>
+          <text x="670" y="247">Project Q&amp;A with source links</text>
+          <text x="670" y="299">Session state: already viewed?</text>
+          <text x="580" y="473" font-weight="600" fill="#0f9a94">Azure Blob Storage</text>
+          <text x="760" y="473" font-weight="600">eShare portal</text>
+        </g>
+        <g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#aa)">
+          <line x1="500" y1="74" x2="404" y2="74"/>
+          <line x1="220" y1="96" x2="220" y2="116"/>
+          <line x1="305" y1="296" x2="305" y2="320"/>
+          <line x1="380" y1="346" x2="496" y2="346"/>
+          <line x1="580" y1="360" x2="580" y2="436"/>
+          <line x1="760" y1="360" x2="760" y2="436"/>
+        </g>
+        <path d="M135,386 V468 H496" fill="none" stroke="#0f9a94" stroke-width="2.5" marker-end="url(#at)"/>
+        <g fill="currentColor" font-size="12">
+          <text x="452" y="66" text-anchor="middle">bot messages</text>
+          <text x="228" y="111">opens dialog</text>
+          <text x="313" y="313">token</text>
+          <text x="440" y="338" text-anchor="middle">HTTPS +</text>
+          <text x="440" y="364" text-anchor="middle">Bearer token</text>
+          <text x="588" y="404">SAS · read files</text>
+          <text x="768" y="404">search · update</text>
+        </g>
+        <text x="320" y="486" fill="#0f9a94" font-size="12" font-weight="600" text-anchor="middle">PUT file with SAS URL</text>
+      </svg>
+      </div>
+      <figcaption>The interceptor adds the Teams SSO token to every FastAPI call; the upload client bypasses it and sends files to Azure with SAS URLs (teal).</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="code">
+  <div class="in">
+    <h2>How the frontend pieces fit, in code</h2>
+    <p>Simplified sketches of the approach, written for this write-up; names and details differ from the production code.</p>
+
+    <h3>Auth token on every API call</h3>
+    <div class="codebox">
+      <div class="codehead"><span>api.js · Axios instance with interceptor</span><button type="button" data-copy="c1" id="copy-c1">Copy</button></div>
+<pre id="c1">import axios from "axios";
+import { authentication } from "@microsoft/teams-js";
+
+export const api = axios.create({ baseURL: API_BASE_URL });
+
+<span class="cm">// Runs before every request: one place adds the Teams SSO token</span>
+api.interceptors.request.use(async (config) => {
+  const token = await authentication.getAuthToken();
+  config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});</pre>
+    </div>
+
+    <h3>Session, SAS URLs and direct upload</h3>
+    <div class="codebox">
+      <div class="codehead"><span>upload.js · session → SAS → Azure, with progress and retry limit</span><button type="button" data-copy="c2" id="copy-c2">Copy</button></div>
+<pre id="c2">const MAX_RETRIES = 3;
+
+export async function startUpload(files) {
+  const { data: { sessionId } } = await api.post("/sessions");
+  const { data: { uploads } } = await api.post(`/sessions/${sessionId}/files`, {
+    files: files.map((f) => ({ name: f.name, size: f.size })),
+  });
+  return { sessionId, uploads }; <span class="cm">// [{ fileName, sasUrl }]</span>
+}
+
+<span class="cm">// Plain axios, not `api`: the SAS URL already carries the permission</span>
+export function putToAzure(file, sasUrl, onProgress) {
+  return axios.put(sasUrl, file, {
+    headers: { "x-ms-blob-type": "BlockBlob", "Content-Type": file.type },
+    onUploadProgress: (e) =&gt; onProgress(Math.round((e.loaded * 100) / e.total)),
+  });
+}
+
+<span class="cm">// Retry button: at most 3 retries per file, then a final error</span>
+export function canRetry(retries) {
+  return retries &lt; MAX_RETRIES;
+}</pre>
+    </div>
+
+    <h3>Review form: dynamic rows, dependent fields, Zod rules</h3>
+    <div class="codebox">
+      <div class="codehead"><span>ReviewForm.jsx · React Hook Form + Zod</span><button type="button" data-copy="c3" id="copy-c3">Copy</button></div>
+<pre id="c3">const fileSchema = z.array(z.instanceof(File))
+  .min(1)
+  .max(6, "You can select maximum of 6 files.");
+
+const rowSchema = z.object({
+  attribute: z.enum(["customerId", "customerNumber", "projectNumber",
+                     "customerOrderNumber", "eShareSearch"]),
+  attributeValue: z.string().min(1, "Incorrect Input"),
+  phase: z.string().min(1),
+  folder: z.string().min(1),
+});
+const reviewSchema = z.object({ files: z.array(rowSchema) });
+
+const { control, handleSubmit, formState: { isValid } } = useForm({
+  resolver: zodResolver(reviewSchema),
+  mode: "onChange",
+  defaultValues: { files: prefilledRows }, <span class="cm">// bot's pre-filled details</span>
+});
+const { fields } = useFieldArray({ control, name: "files" }); <span class="cm">// one row per file</span>
+
+<span class="cm">// Inside a row: the second column follows the chosen attribute</span>
+const attribute = useWatch({ control, name: `files.${index}.attribute` });
+useEffect(() =&gt; {
+  fetchAttributeOptions(attribute).then(setOptions);
+}, [attribute]);
+
+&lt;button disabled={!isValid}&gt;Confirm changes&lt;/button&gt;</pre>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="decisions">
+  <div class="in">
+    <h2>Engineering decisions and why</h2>
+    <div class="wrap">
+    <table class="stack">
+      <thead><tr><th>Decision</th><th>Reason</th></tr></thead>
+      <tbody>
+        <tr><td>Direct upload to Azure with SAS URLs</td><td>Files skip the API server, so uploads are faster and the backend stays light; short-lived SAS URLs keep storage keys out of the browser.</td></tr>
+        <tr><td>One backend session per upload</td><td>Ties a batch of files to its processing, review and final save, and lets the app detect sessions already reviewed.</td></tr>
+        <tr><td>Axios interceptor for the token</td><td>The Teams SSO token is added in one place instead of in every call; the Azure upload uses a separate client without it.</td></tr>
+        <tr><td>Per-file progress and a 3-retry limit</td><td>Users see exactly which file is slow or failed, and a bounded retry avoids endless loops before showing a clear error.</td></tr>
+        <tr><td>React Hook Form with useFieldArray</td><td>Many rows of fields with few re-renders, and pre-filled values loaded straight into the form.</td></tr>
+        <tr><td>Zod schemas</td><td>One declared set of rules drives field errors, the footer message and the disabled Confirm button.</td></tr>
+        <tr><td>Dependent fields via useWatch</td><td>The value column and its options follow the chosen project attribute, fetched only when needed.</td></tr>
+        <tr><td>Tabs unlock in order</td><td>Duplicates and metadata are only resolved once each file's project, phase and folder are confirmed.</td></tr>
+        <tr><td>Session state checks on old buttons</td><td>Stops duplicate submissions from chat history and offers a clean new session instead.</td></tr>
+        <tr><td>Tailwind CSS</td><td>Fast, consistent styling that matches the Teams look without a separate design system.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band pitch" id="pitch">
+  <div class="in">
+    <h2>The 30-second version</h2>
+    <blockquote>“I built the React frontend of DocAI Bot, a Microsoft Teams bot that classifies project documents and files them in the right folders. An upload first creates a backend session, gets a SAS URL per file and uploads straight to Azure Blob Storage, with per-file progress and up to three retries. After the FastAPI backend processes the files, users review them in four tabs that unlock in order: Document Review, Duplicate Check, eShare and Checklist. The forms use React Hook Form and Zod, with dynamic rows and fields that change with the chosen project attribute. A Teams SSO token is added to every API call by an Axios interceptor, and session checks stop old chat buttons from resubmitting a finished batch.”</blockquote>
+    <p class="note">Screens show sample data. Backend internals, such as the classification and Q&amp;A models, are described at the level visible from the frontend.</p>
+  </div>
+</section>
+
+<script>
+{
+  for (const b of document.querySelectorAll("button[data-copy]")) {
+    b.addEventListener("click", async () => {
+      const text = document.getElementById(b.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+      catch { b.textContent = "Copy failed"; }
+      setTimeout(() => { b.textContent = "Copy"; }, 1600);
+    });
+  }
+}
+</script>
+</body>
+</html>
